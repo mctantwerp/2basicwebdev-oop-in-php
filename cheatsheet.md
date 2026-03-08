@@ -258,24 +258,20 @@ namespace KdG;
 
 class StaticCache
 {
-    private function set($key, $value)
+    public static function set($key, $value)
     {
-        ...
+        self::getInstance()->cache[$key] = $value;
     }
 
-    private function get($key)
-    {
-        ...
-    }
-
-    /**
-     * For easy access
-     */
-    public static function __callStatic($chrMethod, $arrArguments)
+    public static function get($key)
     {
         $instance = self::getInstance();
 
-        return call_user_func_array(array($instance, $chrMethod), $arrArguments);
+        if (array_key_exists($key, $instance->cache)) {
+            return $instance->cache[$key];
+        }
+
+        return null;
     }
 }
 ```
