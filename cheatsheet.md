@@ -1,108 +1,188 @@
 # OOP
 
-## Simple class (ex1)
+Elk stuk hieronder heeft een map met een werkend voorbeeld. Tussen haakjes staat welke.
 
-### classes\Student.php
-
-```php
-<?php
-
-Class Student
-{
-    public string $name;
-    public string $email;
-
-    public function printDetails():string
-    {
-        return "{$this->name} ($this->email)";
-    }
-}
-```
+## Simple class (01-class)
 
 ### index.php
 
 ```php
 <?php
-    include('./classes/Student.php');
 
-    $joske = new Student;
-    $joske->name = 'Joske Vermeulen';
-    $joske->email = 'joske@tramazantlei.be';
+class Act
+{
+    public string $name;
+    public string $stage;
 
-    echo $joske->printDetails();
+    public function intro(): string
+    {
+        return "{$this->name} op {$this->stage}";
+    }
+}
+
+$lila = new Act();
+$lila->name = 'Lila Storm';
+$lila->stage = 'Tent';
+
+echo $lila->intro(); // Lila Storm op Tent
 ```
 
-## Namespaces (ex2)
+`new` maakt een object, de pijl `->` haalt er iets uit. Binnen de class is `$this` het object waarop je de method oproept.
+
+Maakt een method HTML, escape dan wat van buiten komt:
 
 ```php
-// Namespace aan class toevoegen
-namespace KdG;
+public function mailto(): string
+{
+    $name = htmlspecialchars($this->name);
+    $email = htmlspecialchars($this->email);
 
-// Gebruiken =
-
-$joske = new KdG\Student;
-
-// OF
-
-use KdG\Student;
+    return "<a href=\"mailto:{$email}\">{$name}</a>";
+}
 ```
 
-## Setters en getters (ex3)
+## Constructor en constructor property promotion (02-constructor-promotion)
+
+### Voor PHP 8
+
+```php
+class Act
+{
+    public string $name;
+    public string $stage;
+
+    public function __construct(string $name, string $stage)
+    {
+        $this->name = $name;
+        $this->stage = $stage;
+    }
+}
+```
+
+### Sinds PHP 8
+
+Zet je `public`, `private`, `protected` of `readonly` voor een parameter van de constructor, dan maakt PHP er een property van en vult hij ze in.
+
+```php
+class Act
+{
+    public function __construct(
+        public string $name,
+        public string $stage,
+        public bool $headliner = false,
+    ) {}
+}
+
+$act = new Act('De Nachtploeg', 'Hoofdpodium', true);
+
+// Named arguments: de volgorde maakt niet meer uit
+$act = new Act(stage: 'Tent', name: 'Lila Storm');
+```
+
+Let op: zonder `public` (of `private`, `readonly`) voor de parameter is het gewoon een parameter, en bestaat `$act->name` niet.
+
+## Visibility en readonly (03-visibility-readonly)
+
+| | In de class zelf | In een subclass | Van buiten |
+| --- | --- | --- | --- |
+| `public` | ja | ja | ja |
+| `protected` | ja | ja | nee |
+| `private` | ja | nee | nee |
+
+```php
+class Todo
+{
+    private bool $done = false;
+
+    public function __construct(public string $title) {}
+
+    public function complete(): void
+    {
+        $this->done = true;
+    }
+}
+
+$todo = new Todo('Herd installeren');
+$todo->complete();    // mag
+$todo->done = true;   // Error: Cannot access private property Todo::$done
+```
+
+`readonly` (sinds PHP 8.1): één keer een waarde, in de constructor, en daarna niet meer. Lezen mag iedereen. Ideaal voor een id.
+
+```php
+class Todo
+{
+    public function __construct(
+        public readonly int $id,
+        public string $title,
+        public bool $done = false,
+    ) {}
+}
+
+$todo = new Todo(1, 'Herd installeren');
+$todo->id = 2; // Error: Cannot modify readonly property Todo::$id
+```
+
+## Setters en getters (04-property-hooks)
 
 ### Old way
 
 ```php
-private string $name;
-private string $email;
-
-public function setName(string $name): string
+class User
 {
-    $this->name = $name;
-}
+    private string $email;
 
-// Door via methods te gaan kunnen we onze input gaan valideren of bewerken
-public function setEmail(string $email): string
-{
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        die("Invalid email format");
+    public function getEmail(): string
+    {
+        return $this->email;
     }
-    $this->email = $email;
+
+    // Door via methods te gaan kunnen we onze input gaan valideren of bewerken
+    public function setEmail(string $email): void
+    {
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException('Ongeldig e-mailadres');
+        }
+        $this->email = $email;
+    }
 }
 ```
 
-### New way - Property Hooks (PHP 8.4)
+Een setter geeft niets terug, dus `void`. Met `string` als return type en geen `return` krijg je een TypeError.
+
+### New way: property hooks (PHP 8.4)
 
 ```php
 class User
 {
     /*
-     * Get en Set methodes worden meteen in de declaratie van de property gezet
+     * Get en set staan meteen in de declaratie van de property
      */
     public string $email {
-        set (string $value) {
+        set(string $value) {
             if (!filter_var($value, FILTER_VALIDATE_EMAIL)) {
-                throw new InvalidArgumentException(
-                    'Invalid email address'
-                );
+                throw new InvalidArgumentException('Ongeldig e-mailadres');
             }
 
-            $this->email = $value;
+            $this->email = strtolower($value);
         }
     }
 }
+
+$user = new User();
+$user->email = 'Joske@Tramazantlei.be'; // de set loopt, ook al schrijf je gewoon =
 ```
 
 ```php
 class User
 {
     public function __construct(
-        public string $firstName, public string $lastName
+        public string $firstName,
+        public string $lastName,
     ) {}
 
     public string $fullName {
-        get {
-            return $this->firstName . " " . $this->lastName;
-        }
+        get => "{$this->firstName} {$this->lastName}";
     }
 }
 
@@ -110,183 +190,146 @@ $user = new User('John', 'Doe');
 echo $user->fullName; // John Doe
 ```
 
-## Static classes (ex4)
+Schrijf geen getters en setters op voorhand. Moet iets niet veranderen: `readonly`. Wil je valideren: een hook.
 
-### Simple static method
+## Static methods (05-static)
+
+Een static method hoort bij de class, niet bij een object. Geen `new`, je roept ze op met `::`. Handig voor helpers zonder eigen data.
 
 ```php
-Class Toolbox
+class Nav
 {
-    public static function bold(string $string): string
+    public static function active(string $page, string $current): string
     {
-        return "<strong>{$string}</strong>";
+        return $page === $current ? 'active' : '';
     }
 }
 ```
 
-## Autoloading (manually) (ex5)
+```php
+<a href="?page=news" class="<?= Nav::active('news', $current) ?>">News</a>
+```
 
-### includes/autoloader.php
+In de class zelf gebruik je `self::` in plaats van `$this->`.
+
+## Namespaces
+
+```php
+// src/Todo.php
+namespace App;
+
+class Todo { ... }
+```
+
+```php
+// index.php
+use App\Todo;
+
+$todo = new Todo(1, 'Herd installeren');
+
+// of voluit, zonder use
+$todo = new App\Todo(1, 'Herd installeren');
+```
+
+Voor je eigen app is `App\` de afspraak, zoals in Laravel. In een namespace zoekt PHP elke class eerst in die namespace. Classes van PHP zelf (`PDO`, `Exception`) haal je binnen met `use PDO;`, anders krijg je `Class "App\PDO" not found`.
+
+### PSR-4
+
+- Eén class per bestand
+- Het bestand heet zoals de class, met dezelfde hoofdletters: `Todo.php`
+- De namespace volgt de mappen: `App\Lineup\Act` staat in `src/Lineup/Act.php`
+
+Op je Mac en op Windows vindt PHP `src/lineup/act.php` ook. Op een Linux server niet.
+
+## Autoloading (manually) (06-autoload-manual)
+
+### autoload.php
 
 ```php
 <?php
 
-// Hiermee zeg je dat vanaf een class wordt aangeroepen je deze gaat proberen in te laten zodat deze niet onnodig wordt ingeladen
-spl_autoload_register('myAutoLoader');
+// PHP roept deze functie pas op wanneer je een class gebruikt die nog niet geladen is
+spl_autoload_register(function (string $class): void {
+    // App\Lineup\Act wordt src/Lineup/Act.php
+    $file = __DIR__ . '/src/' . str_replace(['App\\', '\\'], ['', '/'], $class) . '.php';
 
-function myAutoLoader($class)
-{
-    $parts = explode('\\', $class);
-    include "classes/". end($parts) . '.php';
-}
+    if (file_exists($file)) {
+        require $file;
+    }
+});
 ```
 
 ### index.php
 
 ```php
-include('./includes/autoloader.php');
+require __DIR__ . '/autoload.php';
 ```
 
-## Autoloading (via composer.json) (ex6)
-
-```bash
-composer init
-```
+## Autoloading (via composer.json) (07-composer-psr4)
 
 ### composer.json
 
 ```json
 {
-    "name": "kdg/oop-in-php",
-    "type": "project",
     "autoload": {
         "psr-4": {
-            "KdG\\": "classes/"
+            "App\\": "src/"
         }
-    },
-    "authors": [
-        {
-            "name": "Sam Serrien",
-            "email": "sam.serrien@kdg.be"
-        }
-    ],
-    "require": {}
+    }
 }
 ```
+
+```bash
+composer dump-autoload
+```
+
+`composer init` kan ook, maar dan krijg je een namespace met je eigen naam erin. Met de hand is sneller.
 
 ### index.php
 
 ```php
-include('./vendor/autoload.php');
+require __DIR__ . '/vendor/autoload.php';
 ```
 
-## Singleton design pattern (ex7)
+`vendor/` hoort in `.gitignore`. Na een clone: `composer install`. Een nieuwe class in `src/` vindt Composer vanzelf. `dump-autoload` moet alleen opnieuw als je het autoload blok in `composer.json` aanpast.
+
+## Extra: singleton design pattern (08-singleton)
 
 Zorgt ervoor dat er maar 1 instantie van een class kan bestaan.
 
-### classes/StaticCache.php
-
 ```php
-<?php
-
-namespace KdG;
-
-class StaticCache
+class Cache
 {
-    private static $instance = null;
-    private $cache = [];
+    private static ?Cache $instance = null;
 
-    /**
-     * Private constructor to prevent direct instantiation.
-     */
-    private function __construct(){}
+    private array $items = [];
 
-    public static function getInstance()
+    // private: new Cache() van buiten lukt niet
+    private function __construct() {}
+
+    public static function getInstance(): Cache
     {
         if (self::$instance === null) {
-            self::$instance = new StaticCache();
+            self::$instance = new Cache();
         }
 
         return self::$instance;
     }
 
-    public function set($key, $value)
+    // Static snelkoppelingen, zodat je Cache::set() kan schrijven
+    public static function set(string $key, mixed $value): void
     {
-        $this->cache[$key] = $value;
+        self::getInstance()->items[$key] = $value;
     }
 
-    public function get($key)
+    public static function get(string $key): mixed
     {
-        if (array_key_exists($key, $this->cache)) {
-            return $this->cache[$key];
-        }
-
-        return null;
+        return self::getInstance()->items[$key] ?? null;
     }
 }
+
+Cache::set('name', 'Sam Serrien');
+echo Cache::get('name');
 ```
 
-### classes/Student.php
-
-```php
-public function printDetails():string
-{
-    if(empty($this->name))
-    {
-        $this->name = StaticCache::getInstance()->get('name');
-    }
-    return "{$this->name} ($this->email)";
-}
-```
-
-### index.php
-
-```php
-StaticCache::getInstance()->set('name', 'Sam Serrien');
-```
-
-## Singleton with easy access (magic method) (ex8)
-
-### classes/StaticCache.php
-
-Methods public > private.
-
-```php
-<?php
-
-namespace KdG;
-
-class StaticCache
-{
-    public static function set($key, $value)
-    {
-        self::getInstance()->cache[$key] = $value;
-    }
-
-    public static function get($key)
-    {
-        $instance = self::getInstance();
-
-        if (array_key_exists($key, $instance->cache)) {
-            return $instance->cache[$key];
-        }
-
-        return null;
-    }
-}
-```
-
-### classes/Student.php
-
-```php
-...
-$this->name = StaticCache::get('name');
-```
-
-### index.php
-
-```php
-...
-StaticCache::set('name', 'Sam Serrien');
-...
-```
+Goed om te herkennen, zelf heb je het zelden nodig. Design patterns komen terug in The Agency.
